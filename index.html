@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simple Calculator</title>
+  <style>
+    :root{
+      --gap: 12px;
+      --pad: 10px;
+      --border: #ccc;
+      --bg: #fff;
+      --shadow: rgba(0,0,0,0.06);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+
+    body{
+      margin: 16px;
+      background: #f6f7fb;
+      color: #111;
+      display: flex;
+      justify-content: center;
+    }
+
+    .card{
+      width: 100%;
+      max-width: 760px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      box-shadow: 0 6px 18px var(--shadow);
+      padding: 18px;
+      border-radius: 6px;
+    }
+
+    h1{
+      margin: 0 0 14px 0;
+      font-size: 1.6rem;
+      font-weight: 700;
+    }
+
+    .grid{
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* On small screens stack into rows with operator and equals inline */
+    @media (max-width:640px){
+      .grid{
+        grid-template-columns: 1fr;
+      }
+      .row{
+        display: grid;
+        grid-template-columns: 1fr auto 1fr auto 1fr;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+    }
+
+    .row{
+      display: contents; /* keep .grid layout but allow row grouping */
+    }
+
+    label{
+      display: none; /* visually-hidden labels used for accessibility via aria-labelledby instead */
+    }
+
+    input[type="number"]{
+      width: 100%;
+      padding: var(--pad);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+
+    .op, .eq{
+      text-align: center;
+      font-weight: 700;
+      font-size: 1.05rem;
+      padding: 6px 10px;
+      color: #333;
+    }
+
+    .result{
+      background: #f3f6fb;
+      border: 1px solid var(--border);
+      padding: var(--pad);
+      border-radius: 4px;
+    }
+
+    .result[aria-invalid="true"]{
+      outline: 2px solid #f99;
+    }
+
+    .controls{
+      margin-top: 14px;
+      display:flex;
+      gap:10px;
+    }
+
+    button{
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+
+    .hint{
+      margin-top: 10px;
+      font-size: 0.9rem;
+      color: #555;
+    }
+
+    /* small visual bounding box around rows to match the picture style */
+    .grid > * {
+      min-height: 40px;
+    }
+  </style>
+</head>
+<body>
+
+  <main class="card" role="main" aria-labelledby="title">
+    <h1 id="title">Simple Calculator</h1>
+
+    <form id="calcForm" class="grid" onsubmit="return false;">
+      <!-- Addition -->
+      <div class="row" data-op="add" aria-label="addition row">
+        <label for="add_a">Addend A</label>
+        <input id="add_a" type="number" step="any" inputmode="decimal" placeholder="Enter number" aria-labelledby="title" />
+        <div class="op">+</div>
+        <input id="add_b" type="number" step="any" inputmode="decimal" placeholder="Enter number" aria-labelledby="title" />
+        <div class="eq">=</div>
+        <div id="add_res" class="result" role="status" aria-live="polite">—</div>
+      </div>
+
+      <!-- Subtraction -->
+      <div class="row" data-op="sub" aria-label="subtraction row">
+        <label for="sub_a">Minuend</label>
+        <input id="sub_a" type="number" step="any" inputmode="decimal" placeholder="Enter number" aria-labelledby="title" />
+        <div class="op">−</div>
+        <input id="sub_b" type="number" step="any" inputmode="decimal" placeholder="Enter number" aria-labelledby="title" />
+        <div class="eq">=</div>
+        <div id="sub_res" class="result" role="status" aria-live="polite">—</div>
+      </div>
+
+      <!-- Multiplication -->
+      <div class="row" data-op="mul" aria-label="multiplication row">
+        <label for="mul_a">Factor A</label>
+        <input id="mul_a" type="number" step="any" inputmode="decimal" placeholder="Enter number" aria-labelledby="title" />
+        <div class="op">×</div>
+        <input id="mul_b" type="number" step="any" inputmode="decimal" placeholder="Enter number" aria-labelledby="title" />
+        <div class="eq">=</div>
+        <div id="mul_res" class="result" role="status" aria-live="polite">—</div>
+      </div>
+
+      <!-- Division -->
+      <div class="row" data-op="div" aria-label="division row">
+        <label for="div_a">Dividend</label>
+        <input id="div_a" type="number" step="any" inputmode="decimal" placeholder="Enter number" aria-labelledby="title" />
+        <div class="op">÷</div>
+        <input id="div_b" type="number" step="any" inputmode="decimal" placeholder="Enter number" aria-labelledby="title" />
+        <div class="eq">=</div>
+        <div id="div_res" class="result" role="status" aria-live="polite">—</div>
+      </div>
+
+      <div style="grid-column: 1 / -1;">
+        <div class="controls">
+          <button id="calcAll" type="button">Calculate All</button>
+          <button id="clearAll" type="button">Clear</button>
+        </div>
+        <p class="hint">Tip: results update as you type. Division by zero shows an error.</p>
+      </div>
+    </form>
+  </main>
+
+  <script>
+    // Helper: parse a number; returns null if empty or invalid
+    function parseNum(value){
+      if (value === '' || value === null || value === undefined) return null;
+      const n = Number(value);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    // Compute each operation
+    function computeAdd(a, b){
+      if (a === null || b === null) return null;
+      return a + b;
+    }
+    function computeSub(a, b){
+      if (a === null || b === null) return null;
+      return a - b;
+    }
+    function computeMul(a, b){
+      if (a === null || b === null) return null;
+      return a * b;
+    }
+    function computeDiv(a, b){
+      if (a === null || b === null) return null;
+      if (b === 0) return 'Error: Division by zero';
+      return a / b;
+    }
+
+    // Utility to format numbers pretty (remove trailing zeros)
+    function formatResult(res){
+      if (res === null) return '—';
+      if (typeof res === 'string') return res; // error message
+      // Show up to 12 significant digits, trim trailing zeros
+      const s = Number.isInteger(res) ? String(res) : String(parseFloat(res.toPrecision(12)));
+      return s;
+    }
+
+    // Map elements
+    const rows = [
+      { a: document.getElementById('add_a'), b: document.getElementById('add_b'), out: document.getElementById('add_res'), fn: computeAdd },
+      { a: document.getElementById('sub_a'), b: document.getElementById('sub_b'), out: document.getElementById('sub_res'), fn: computeSub },
+      { a: document.getElementById('mul_a'), b: document.getElementById('mul_b'), out: document.getElementById('mul_res'), fn: computeMul },
+      { a: document.getElementById('div_a'), b: document.getElementById('div_b'), out: document.getElementById('div_res'), fn: computeDiv }
+    ];
+
+    function updateRow(row){
+      const aval = parseNum(row.a.value.trim());
+      const bval = parseNum(row.b.value.trim());
+      const res = row.fn(aval, bval);
+      row.out.textContent = formatResult(res);
+      // mark invalid state for division by zero
+      if (res === 'Error: Division by zero') {
+        row.out.setAttribute('aria-invalid', 'true');
+      } else {
+        row.out.removeAttribute('aria-invalid');
+      }
+    }
+
+    // Attach listeners for live update and Enter key
+    rows.forEach(r => {
+      r.a.addEventListener('input', () => updateRow(r));
+      r.b.addEventListener('input', () => updateRow(r));
+      [r.a, r.b].forEach(inp => {
+        inp.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            updateRow(r);
+          }
+        });
+      });
+    });
+
+    document.getElementById('calcAll').addEventListener('click', () => {
+      rows.forEach(r => updateRow(r));
+    });
+
+    document.getElementById('clearAll').addEventListener('click', () => {
+      rows.forEach(r => {
+        r.a.value = '';
+        r.b.value = '';
+        r.out.textContent = '—';
+        r.out.removeAttribute('aria-invalid');
+      });
+    });
+
+    // Initialize (in case there are default values)
+    rows.forEach(r => updateRow(r));
+  </script>
+
+</body>
+</html>
